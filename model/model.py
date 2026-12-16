@@ -1,3 +1,5 @@
+import copy
+
 import networkx as nx
 
 from database.DAO import DAO
@@ -8,6 +10,8 @@ class Model:
         self._lista_geni = []
         self._dizionario_geni = {}
         self._grafo = None
+        self._percorso_massimo = []
+        self._peso_massimo = -1
 
 
     # Legge i geni dal database, solo la prima volta
@@ -50,4 +54,41 @@ class Model:
         :return: una tupla (cammino, costo), dove cammino è una lista di Gene.
                  Se non si può percorrere alcun arco, ([gene_sorgente], 0).
         """
-        # TODO
+
+        def cerca_percorso_massimo(self, t):
+
+            self._percorso_massimo = []
+            self._peso_massimo = -1
+
+            parziale = [self.gene_sorgente]
+            self.ricorsione(parziale, t)
+
+            return self._percorso_massimo, self._peso_massimo
+
+        def ricorsione(self, parziale, t):
+            # Caso base: il percorso ha raggiunto la fase di destinazione
+            if parziale[-1] == self._fase_arrivo:
+                peso = self.calcola_peso_percorso(parziale)
+                if not self._percorso_massimo or peso > self._peso_massimo:
+                    self._peso_massimo = peso
+                    self._percorso_massimo = copy.deepcopy(parziale)
+                return
+
+            # t conta gli archi, quindi t passaggi corrispondono a t+1 fasi
+            if len(parziale) == t + 1:
+                return
+
+            # Esploro soltanto gli archi uscenti (visto che è un arco orientato), senza rivisitare una fase
+            for vicino in self._grafo.successors(parziale[-1]):
+                if vicino not in parziale:
+                    parziale.append(vicino)
+                    self.ricorsione(parziale, t)
+                    parziale.pop()
+
+        def calcola_peso_percorso(self, percorso):
+            peso_totale = 0
+            for i in range(len(percorso) - 1):
+                origine = percorso[i]
+                destinazione = percorso[i + 1]
+                peso_totale += self._grafo[origine][destinazione]["weight"]
+            return peso_totale
